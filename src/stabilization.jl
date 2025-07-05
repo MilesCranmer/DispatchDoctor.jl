@@ -37,6 +37,7 @@ function _stable(args...; calling_module, source_info, kws...)
             options.mode,
             options.codegen_level,
             options.union_limit,
+            options.include_closures,
         )
         if metadata.matching_function == 0
             @warn(
@@ -155,7 +156,7 @@ function _stabilize_all(
     elseif isdef(ex) && @capture(longdef(ex), function (fcall_ | fcall_) body_ end)
         #               ^ This is the same check done by `splitdef`
         # TODO: Should report `isdef` to MacroTools as not capturing all cases
-        return _stabilize_fnc(ex, downward_metadata; kws...)
+        return _stabilize_fnc(ex, downward_metadata; calling_module, kws...)
     else
         stabilized_args = map(
             e -> _stabilize_all(e, DownwardMetadata(); calling_module, kws...), ex.args
@@ -200,9 +201,11 @@ _construct_pairs(x, y) = x .=> y
 function _stabilize_fnc(
     fex::Expr,
     downward_metadata::DownwardMetadata;
+    calling_module::Module=Core.Main,
     mode::String="error",
     codegen_level::String="debug",
     union_limit::Int=0,
+    include_closures::Bool=false,
     source_info::Union{LineNumberNode,Nothing}=nothing,
 )
     func = splitdef(fex)
@@ -219,7 +222,9 @@ function _stabilize_fnc(
     # Load any information about the source
     source_line = source_info
     body = func[:body]
-    if Meta.isexpr(body, :block) && get(body.args, 1, nothing) isa LineNumberNode
+    has_source_line =
+        Meta.isexpr(body, :block) && get(body.args, 1, nothing) isa LineNumberNode
+    if has_source_line
         source_line = body.args[1]
         func[:body] = Expr(:block, body.args[2:end]...)
     end
@@ -248,6 +253,25 @@ function _stabilize_fnc(
     # Check for @nospecialize anywhere in the original args or kwargs
     if any(has_nospecialize, func[:args]) || any(has_nospecialize, func[:kwargs])
         return fex, UpwardMetadata(downward_metadata)
+    end
+
+    upward_metadata = if include_closures
+        # Don't propagate macros from the outer function into closures.
+        body, metadata = _stabilize_all(
+            func[:body],
+            DownwardMetadata();
+            calling_module,
+            mode,
+            codegen_level,
+            union_limit,
+            include_closures,
+            source_info=source_line,
+        )
+        func[:body] = body
+        func_simulator[:body] = has_source_line ? Expr(:block, source_line, body) : body
+        metadata
+    else
+        UpwardMetadata()
     end
 
     kwargs = func[:kwargs]
@@ -354,7 +378,8 @@ function _stabilize_fnc(
         $(func_simulator_ex)
         $(Base).@__doc__ $(func_ex)
     end
-    return final_ex, UpwardMetadata(; matching_function=true)  # Clean metadata – all macros were consumed
+    # Clean metadata – all macros were consumed
+    return final_ex, merge(upward_metadata, UpwardMetadata(; matching_function=true))
 end
 
 end
