@@ -37,7 +37,7 @@ function _stable(args...; calling_module, source_info, kws...)
             options.mode,
             options.codegen_level,
             options.union_limit,
-            options.include_closures,
+            options.closures,
         )
         if metadata.matching_function == 0
             @warn(
@@ -205,7 +205,7 @@ function _stabilize_fnc(
     mode::String="error",
     codegen_level::String="debug",
     union_limit::Int=0,
-    include_closures::Bool=false,
+    closures::Bool=false,
     source_info::Union{LineNumberNode,Nothing}=nothing,
 )
     func = splitdef(fex)
@@ -255,7 +255,7 @@ function _stabilize_fnc(
         return fex, UpwardMetadata(downward_metadata)
     end
 
-    upward_metadata = if include_closures
+    upward_metadata = if closures
         # Don't propagate macros from the outer function into closures.
         body, metadata = _stabilize_all(
             func[:body],
@@ -264,7 +264,7 @@ function _stabilize_fnc(
             mode,
             codegen_level,
             union_limit,
-            include_closures,
+            closures,
             source_info=source_line,
         )
         func[:body] = body
