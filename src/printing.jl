@@ -37,6 +37,7 @@ typeinfo(x) = specializing_typeof(x)
 typeinfo(u::Unknown) = u
 
 Base.showerror(io::IO, e::TypeInstabilityError) = _print_msg(io, e)
+Base.show(io::IO, e::TypeInstabilityError) = _print_msg(io, e)
 Base.show(io::IO, w::TypeInstabilityWarning) = _print_msg(io, w)
 
 Base.show(io::IO, u::Unknown) = print(io, string("[", u.msg, "]"))

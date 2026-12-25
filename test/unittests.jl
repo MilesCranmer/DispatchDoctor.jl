@@ -455,6 +455,18 @@ end
         end
     end
 end
+@testitem "show on error prints only the message" begin
+    using DispatchDoctor
+    @stable f(x) = x > 0 ? 1 : 1.0
+    if DispatchDoctor.JULIA_OK
+        err = try
+            f(1)
+        catch e
+            e
+        end
+        @test sprint(show, err) == sprint(showerror, err)
+    end
+end
 @testitem "Test forwarding documentation" begin
     using DispatchDoctor
 
