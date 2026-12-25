@@ -455,6 +455,22 @@ end
         end
     end
 end
+@testitem "showing an error does not show the arguments" begin
+    using DispatchDoctor
+
+    struct Unshowable end
+    Base.show(::IO, ::Unshowable) = error("argument was shown")
+
+    @stable f(x; a) = rand() > 0 ? 1 : 1.0
+    if DispatchDoctor.JULIA_OK
+        err = try
+            f(Unshowable(); a=Unshowable())
+        catch e
+            e
+        end
+        @test occursin("Unshowable", sprint(show, err))
+    end
+end
 @testitem "Test forwarding documentation" begin
     using DispatchDoctor
 
@@ -746,6 +762,7 @@ end
     if DispatchDoctor.JULIA_OK
         msg = @capture_err f(1)
         @test occursin("DispatchDoctor.TypeInstabilityWarning", msg)
+        @test occursin("with arguments `(Int64,)`", msg)
     end
 end
 @testitem "disable @stable using env variable" begin

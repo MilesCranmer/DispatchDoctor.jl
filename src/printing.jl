@@ -17,11 +17,11 @@ function _print_msg(io::IO, e::Union{TypeInstabilityError,TypeInstabilityWarning
         print(io, " defined at ", e.source_info)
     end
     parts = []
-    if !isempty(e.args)
-        push!(parts, "arguments `$(map(typeinfo, e.args))`")
+    if !isempty(e.arg_types)
+        push!(parts, "arguments `$(e.arg_types)`")
     end
-    if !isempty(e.kwargs)
-        push!(parts, "keyword arguments `$(typeof(e.kwargs))`")
+    if fieldcount(e.kwarg_types) > 0
+        push!(parts, "keyword arguments `$(e.kwarg_types)`")
     end
     if !isempty(e.params)
         push!(parts, "parameters `$(e.params)`")

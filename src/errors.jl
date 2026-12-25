@@ -8,8 +8,8 @@ end
 struct TypeInstabilityError <: Exception
     f::String
     source_info::Union{String,Nothing}
-    args::Any
-    kwargs::Any
+    arg_types::Any
+    kwarg_types::Any
     params::Any
     return_type::Any
 end
@@ -17,8 +17,8 @@ end
 struct TypeInstabilityWarning
     f::String
     source_info::Union{String,Nothing}
-    args::Any
-    kwargs::Any
+    arg_types::Any
+    kwarg_types::Any
     params::Any
     return_type::Any
 end
