@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.31](https://github.com/MilesCranmer/DispatchDoctor.jl/compare/v0.4.30...v0.4.31) (2026-12-26)
+
+
+### Bug Fixes
+
+* show only the message of a TypeInstabilityError ([#145](https://github.com/MilesCranmer/DispatchDoctor.jl/issues/145)) ([58d83a9](https://github.com/MilesCranmer/DispatchDoctor.jl/commit/58d83a9d8ac2ce630af4ee81ba1541d64a7ec6b4))
+
 ## [0.4.30](https://github.com/MilesCranmer/DispatchDoctor.jl/compare/v0.4.29...v0.4.30) (2026-12-24)
 
 
