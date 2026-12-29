@@ -13,6 +13,15 @@ readme = replace(readme, r"<img src=\"([^\"]+)\"[^>]+>.*" => s"![](\1)")
 # Then, we remove any line with "<div" on it:
 readme = replace(readme, r"<[/]?div.*" => s"")
 
+# Then, we point GitHub-style heading anchors at the matching Documenter.jl headings:
+github_anchor(heading) = replace(lowercase(heading), r"[^\w\- ]" => "", " " => "-")
+for m in eachmatch(r"^#+ (.+)$"m, readme)
+    heading = m[1]
+    global readme = replace(
+        readme, "](#$(github_anchor(heading)))" => "](@ref \"$(heading)\")"
+    )
+end
+
 # Finally, we read in file docs/src/index_base.md:
 index_base = open(dirname(@__FILE__) * "/src/index_base.md") do io
     read(io, String)
@@ -20,6 +29,7 @@ end
 
 # And then we create "/src/index.md":
 open(dirname(@__FILE__) * "/src/index.md", "w") do io
+    write(io, "```@meta\nEditURL = \"../../README.md\"\n```\n\n")
     write(io, readme)
     write(io, "\n")
     write(io, index_base)
@@ -32,7 +42,7 @@ makedocs(;
     sitename="DispatchDoctor.jl",
     format=Documenter.HTML(;
         prettyurls=get(ENV, "CI", "false") == "true",
-        canonical="https://ai.damtp.cam.ac.uk/dispatchdoctor",
+        canonical="https://ai.damtp.cam.ac.uk/dispatchdoctor/stable",
         edit_link="main",
         assets=String[],
     ),
