@@ -41,6 +41,9 @@ with arguments `(Int64,)`. Inferred to be `Union{Float64, Int64}`,
 which is not a concrete type.
 ```
 
+DispatchDoctor reports instability after the function returns, so its side effects still happen.
+If the function throws, the caller sees the original exception.
+
 Code which is type stable should safely compile away the check:
 
 ```julia
