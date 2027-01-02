@@ -1203,6 +1203,25 @@ end
         s,
     )
 end
+@testitem "compatible with `deepcopy` of expressions" begin
+    using DispatchDoctor
+
+    # `deepcopy` throws on modules, and macros like KernelAbstractions' `@kernel` call it
+    macro deepcopying(ex)
+        return esc(deepcopy(ex))
+    end
+
+    for codegen_level in ("debug", "min")
+        @eval @stable default_codegen_level = $codegen_level begin
+            @deepcopying f(x) = x > 0 ? x : 0.0
+        end
+        @test f(1.0) == 1.0
+        DispatchDoctor.JULIA_OK && @test_throws TypeInstabilityError f(1)
+
+        @eval @stable default_codegen_level = $codegen_level g(x) = $(Base).sin(x)
+        @test g(1.0) == sin(1.0)
+    end
+end
 @testitem "multiple macro chaining takes least compatible" begin
     using DispatchDoctor
     @stable @inline @generated function f(x)
