@@ -1,14 +1,13 @@
 """This module holds the main processing functions for `@stable`"""
 module _Stabilization
 
-using MacroTools: @capture, @q, combinedef, splitdef, isdef, longdef, rmlines, prewalk
+using MacroTools: @capture, @q, combinedef, splitdef, isdef, longdef
 
 using .._Utils:
     specializing_typeof,
     map_specializing_typeof,
     _promote_op,
     is_function_name_compatible,
-    get_first_source_info,
     sanitize_arg_for_stability_check,
     extract_symbol,
     type_instability,
@@ -21,7 +20,7 @@ using .._Interactions:
     IncompatibleMacro,
     CompatibleMacro,
     DontPropagateMacro
-using .._RuntimeChecks: is_precompiling, checking_enabled
+using .._RuntimeChecks: is_precompiling, checking_enabled, inference_enabled
 using .._ParseOptions: parse_options
 
 function _stable(args...; calling_module, source_info, kws...)
@@ -215,14 +214,17 @@ function _stabilize_fnc(
         return fex, UpwardMetadata(downward_metadata)
     end
 
-    func_simulator = splitdef(deepcopy(fex))
+    func_simulator = splitdef(copy(fex))
 
     # Load any information about the source
-    searched_source_info = get_first_source_info(fex)
-    source_info = if searched_source_info isa LineNumberNode
-        string(searched_source_info.file, ":", searched_source_info.line)
-    elseif source_info isa LineNumberNode
-        string(source_info.file, ":", source_info.line)
+    source_line = source_info
+    body = func[:body]
+    if Meta.isexpr(body, :block) && get(body.args, 1, nothing) isa LineNumberNode
+        source_line = body.args[1]
+        func[:body] = Expr(:block, body.args[2:end]...)
+    end
+    source_info = if source_line isa LineNumberNode
+        string(source_line.file, ":", source_line.line)
     else
         nothing
     end
@@ -286,20 +288,24 @@ function _stabilize_fnc(
         error("Unknown mode: $mode. Please use \"error\" or \"warn\".")
     end
 
-    typeof_args = :($(map_specializing_typeof)(($(arg_symbols...),)))
+    typeof_args = map(arg_symbols) do arg
+        if Meta.isexpr(arg, :(...))
+            :($(map_specializing_typeof)($(only(arg.args)))...)
+        else
+            :($(specializing_typeof)($arg))
+        end
+    end
     infer = if isempty(kwarg_symbols)
-        :($(_promote_op)($simulator, $(typeof_args)...))
+        :($(_promote_op)($simulator, $(Tuple){$(typeof_args...)}))
     else
         :($(_promote_op)(
             Core.kwcall,
-            typeof((; $(kwarg_symbols...))),
-            typeof($simulator),
-            $(typeof_args),
+            $(Tuple){typeof((; $(kwarg_symbols...))),typeof($simulator),$(typeof_args...)},
         ))
     end
 
     checker = if union_limit > 1
-        :($(type_instability_limit_unions)($T, Val($union_limit)))
+        :($(type_instability_limit_unions)($T, $(Val(union_limit))))
     else
         :($(type_instability)($T))
     end
@@ -316,14 +322,21 @@ function _stabilize_fnc(
     end
 
     ignore = haskey(func, :name) ? :($(ignore_function)(var"#self#")) : :(false)
+    current_module = Expr(:macrocall, GlobalRef(Base, Symbol("@__MODULE__")), nothing)
+    should_error = :(
+        $(checker) &&
+        $(!)($ignore) &&
+        $(checking_enabled)() &&
+        $(inference_enabled)($current_module)
+    )
 
     func_simulator[:name] = simulator
-    func_simulator[:body] = if codegen_level == "debug"
-        prewalk(rmlines, func_simulator[:body])
-    else
-        func_simulator[:body]
-    end
-    ok = gensym(string(name, "_ok"))
+    func[:body] = @q begin
+        $(source_line)
+        $T = $infer
+        if $(should_error)
+            $err
+        end
 
     func[:body] = @q begin
         local $ok = true
