@@ -310,15 +310,18 @@ function _stabilize_fnc(
         :($(type_instability)($T))
     end
 
+    simulator_call = if isempty(kwarg_symbols)
+        :($simulator($(arg_symbols...)))
+    else
+        :($simulator($(arg_symbols...); $(kwarg_symbols...)))
+    end
     caller = if codegen_level == "debug"
         # We duplicate entire body, so `@code_warntype` works
         body = func[:body]
         # and we also destructure the signature
         Expr(:block, destructurings..., body)
-    elseif isempty(kwarg_symbols)
-        :($simulator($(arg_symbols...)))
     else
-        :($simulator($(arg_symbols...); $(kwarg_symbols...)))
+        simulator_call
     end
 
     ignore = haskey(func, :name) ? :($(ignore_function)(var"#self#")) : :(false)
@@ -330,12 +333,15 @@ function _stabilize_fnc(
         $(inference_enabled)($current_module)
     )
 
+    result = gensym(:result)
     func_simulator[:name] = simulator
     func[:body] = @q begin
         $(source_line)
         $T = $infer
         if $(should_error)
+            local $result = $simulator_call
             $err
+            return $result
         end
 
         $(caller)

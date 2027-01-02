@@ -8,6 +8,32 @@ using TestItemRunner
         @test f(1) == 1
     end
 end
+
+@testitem "diagnoses instability after a successful call" begin
+    using DispatchDoctor
+    for codegen_level in ("debug", "min")
+        @eval @stable default_codegen_level = $codegen_level f(x) = ABC(x)
+        @test_throws UndefVarError f(1)
+
+        @eval @stable default_codegen_level = $codegen_level function g(calls, fail)
+            calls[] += 1
+            fail && throw(ArgumentError("original error"))
+            return calls[] == 1 ? 1 : 1.0
+        end
+        calls = Ref(0)
+        @test_throws TypeInstabilityError g(calls, false)
+        @test calls[] == 1
+        @test_throws ArgumentError g(calls, true)
+        @test calls[] == 2
+
+        @eval @stable default_codegen_level = $codegen_level function h(x::Int, flag)
+            x = float(x)
+            return flag ? x : 1
+        end
+        @test_throws TypeInstabilityError h(1, true)
+    end
+end
+
 @testitem "with error" begin
     using DispatchDoctor
     for codegen_level in ("debug", "min")
