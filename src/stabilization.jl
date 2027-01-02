@@ -214,7 +214,7 @@ function _stabilize_fnc(
         return fex, UpwardMetadata(downward_metadata)
     end
 
-    func_simulator = splitdef(deepcopy(fex))
+    func_simulator = splitdef(copy(fex))
 
     # Load any information about the source
     source_line = source_info
@@ -322,11 +322,13 @@ function _stabilize_fnc(
     end
 
     ignore = haskey(func, :name) ? :($(ignore_function)(var"#self#")) : :(false)
+    # Other macros may `deepcopy` this expression, which throws on an interpolated module
+    current_module = Expr(:macrocall, GlobalRef(Base, Symbol("@__MODULE__")), nothing)
     should_error = :(
         $(checker) &&
         $(!)($ignore) &&
         $(checking_enabled)() &&
-        $(inference_enabled)($(Base).@__MODULE__)
+        $(inference_enabled)($current_module)
     )
 
     func_simulator[:name] = simulator
