@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.32](https://github.com/MilesCranmer/DispatchDoctor.jl/compare/v0.4.31...v0.4.32) (2027-01-02)
+
+
+### Bug Fixes
+
+* deepcopy-safe interpolation in expressions ([#149](https://github.com/MilesCranmer/DispatchDoctor.jl/issues/149)) ([eb09292](https://github.com/MilesCranmer/DispatchDoctor.jl/commit/eb09292d93b397788c69e61277ab81bcdce72544))
+
 ## [0.4.31](https://github.com/MilesCranmer/DispatchDoctor.jl/compare/v0.4.30...v0.4.31) (2026-12-26)
 
 
