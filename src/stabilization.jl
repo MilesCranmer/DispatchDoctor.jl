@@ -322,7 +322,6 @@ function _stabilize_fnc(
     end
 
     ignore = haskey(func, :name) ? :($(ignore_function)(var"#self#")) : :(false)
-    # Other macros may `deepcopy` this expression, which throws on an interpolated module
     current_module = Expr(:macrocall, GlobalRef(Base, Symbol("@__MODULE__")), nothing)
     should_error = :(
         $(checker) &&
